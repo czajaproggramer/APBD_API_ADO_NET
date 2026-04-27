@@ -1,7 +1,8 @@
 namespace APBD_06_Api_rezerwacje.DTOs;
 
-public class AppointmentReturnDto
+public class AppointmentListDetailsDto
 {
+    public int Id { get; set; }
     public DateTime AppointmentDate { get; set; }
     public string Status { get; set; }
     public string PatientName { get; set; }
