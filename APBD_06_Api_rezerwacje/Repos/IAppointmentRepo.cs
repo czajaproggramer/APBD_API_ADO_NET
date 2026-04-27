@@ -6,7 +6,7 @@ public interface IAppointmentRepo
 {
     public IEnumerable<AppointmentReturnDto> GetAll();
 
-    public AppointmentDto GetById(int id);
+    public AppointmentReturnDto? GetById(int id);
 
     public int Post(AppointmentDto app);
 

@@ -1,5 +1,6 @@
 using APBD_06_Api_rezerwacje.DTOs;
 using APBD_06_Api_rezerwacje.Repos;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 namespace APBD_06_Api_rezerwacje.Controllers;
@@ -22,10 +23,14 @@ public class AppointmentsController : ControllerBase
         return Ok(result);
     }
 
-    [HttpGet("/{id:int}")]
+    [HttpGet("{id:int}")]
     public IActionResult GetById(int id)
     {
-        var result = _repository.GetById(id);
+        AppointmentReturnDto? result = _repository.GetById(id);
+        if (result == null)
+        {
+            NotFound();
+        }
         return Ok(result);
     }
 
@@ -33,14 +38,23 @@ public class AppointmentsController : ControllerBase
     public IActionResult Post([FromBody] AppointmentDto appointment)
     {
         var result = _repository.Post(appointment);
-        return Created();
+        if (result > 0)
+        {
+            return Created();    
+        }
+
+        return BadRequest();
     }
 
     [HttpPut]
     public IActionResult Put([FromBody] AppointmentDto appointmentDto)
     {
-        var result = _repository.Put(appointmentDto);
-        return Created();
+        var affectedRows = _repository.Put(appointmentDto);
+        if (affectedRows == 0)
+        {
+            return BadRequest();
+        }
+        return Ok();
     }
 
     [HttpDelete("{id;int}")]
