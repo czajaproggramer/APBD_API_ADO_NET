@@ -17,9 +17,9 @@ public class AppointmentsController : ControllerBase
     }
 
     [HttpGet]
-    public IActionResult Get([FromQuery] string? status, [FromQuery] string? patientLastName)
+    public async Task<IActionResult> Get([FromQuery] string? status, [FromQuery] string? patientLastName)
     {
-        var result = _repository.GetAll();
+        var result = await _repository.GetAll();
         
         if (!String.IsNullOrEmpty(status))
         {
@@ -33,53 +33,56 @@ public class AppointmentsController : ControllerBase
     }
 
     [HttpGet("{id:int}")]
-    public IActionResult GetById(int id)
+    public async Task<IActionResult> GetById(int id)
     {
-        AppointmentDetailsDto? result = _repository.GetById(id);
+        AppointmentDetailsDto? result = await _repository.GetById(id);
         if (result is null)
         {
-            return NotFound();
+            return NotFound(
+                new ErrorResponseDto("Nie znaleziono rezerwacji o podanym nr. id.", NotFound().StatusCode));
         }
         return Ok(result);
     }
 
     [HttpPost]
-    public IActionResult Post([FromBody] CreateAppointmentRequestDto createAppointment)
+    public async Task<IActionResult> Post([FromBody] CreateAppointmentRequestDto createAppointment)
     {
-        var result = _repository.Post(createAppointment);
+        var result = await _repository.Post(createAppointment);
         if (result > 0)
         {
             return Created();    
         }
         if (result == -1)
         {
-            return Conflict();
+            return Conflict(new ErrorResponseDto("Termin wizyty koliduje z innym", Conflict().StatusCode));
         }
-        return BadRequest();
+        return BadRequest(new ErrorResponseDto("Niepoprawne dane", BadRequest().StatusCode));
     }
 
     [HttpPut]
-    public IActionResult Put([FromBody] UpdateAppointmentRequestDto updateAppointmentRequest)
+    public async Task<IActionResult> Put([FromBody] UpdateAppointmentRequestDto updateAppointmentRequest)
     {
-        var affectedRows = _repository.Put(updateAppointmentRequest);
+        var affectedRows = await _repository.Put(updateAppointmentRequest);
         if (affectedRows == 0)
         {
-            return NotFound();
+            return NotFound(
+                new ErrorResponseDto("Nie znaleziono rezerwacji o podanym nr. id.", NotFound().StatusCode));
         }
         return Ok();
     }
 
     [HttpDelete("{id:int}")]
-    public IActionResult DeleteById(int id)
+    public async Task<IActionResult> DeleteById(int id)
     {
-        var result = _repository.Delete(id);
+        var result = await _repository.Delete(id);
         if (result == -1)
         {
-            return Conflict();
+            return Conflict(new ErrorResponseDto("Rezerwacja odbyla sie", Conflict().StatusCode));
         }
         if (result == 0)
         {
-            return NotFound();
+            return NotFound(
+                new ErrorResponseDto("Nie znaleziono rezerwacji o podanym nr. id.", NotFound().StatusCode));
         }
         return NoContent();
     }

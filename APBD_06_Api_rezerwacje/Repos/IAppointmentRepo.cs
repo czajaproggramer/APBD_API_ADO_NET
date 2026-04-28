@@ -4,13 +4,13 @@ namespace APBD_06_Api_rezerwacje.Repos;
 
 public interface IAppointmentRepo
 {
-    public IEnumerable<AppointmentListDetailsDto> GetAll();
+    public Task<IEnumerable<AppointmentListDetailsDto>> GetAll();
 
-    public AppointmentDetailsDto? GetById(int id);
+    public Task<AppointmentDetailsDto?> GetById(int id);
 
-    public int Post(CreateAppointmentRequestDto app);
+    public Task<int> Post(CreateAppointmentRequestDto app);
 
-    public int Put(UpdateAppointmentRequestDto app);
+    public Task<int> Put(UpdateAppointmentRequestDto app);
 
-    public int Delete(int id);
+    public Task<int> Delete(int id);
 }

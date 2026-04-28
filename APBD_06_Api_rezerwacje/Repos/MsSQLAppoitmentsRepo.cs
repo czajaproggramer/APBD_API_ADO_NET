@@ -13,16 +13,16 @@ public class MsSQLAppoitmentsRepo : IAppointmentRepo
     {
         _connString = configuration.GetConnectionString("DefaultConnection");
     }
-    public IEnumerable<AppointmentListDetailsDto> GetAll()
+    public async Task<IEnumerable<AppointmentListDetailsDto>> GetAll()
     {
         using var conn = new SqlConnection(_connString);
-        conn.Open();
+        await conn.OpenAsync();
         using var cmd = new SqlCommand("SELECT a.AppointmentDate, a.Status,  p.FirstName, p.LastName, d.FirstName, d.LastName, a.IdAppointment " +
                                  "FROM Appointments a JOIN Patients p ON p.IdPatient = a.IdPatient JOIN" +
                                  " Doctors d ON d.IdDoctor = a.IdDoctor", conn);
-        using var reader = cmd.ExecuteReader();
+        using var reader = await cmd.ExecuteReaderAsync();
         List<AppointmentListDetailsDto> appointments = new List<AppointmentListDetailsDto>();
-        while (reader.Read())
+        while (await reader.ReadAsync())
         {
             DateTime _appointmentDate = reader.GetDateTime(0);
             string _status = reader.GetString(1);
@@ -47,18 +47,18 @@ public class MsSQLAppoitmentsRepo : IAppointmentRepo
         return appointments;
     }
 
-    public AppointmentDetailsDto? GetById(int id)
+    public async Task<AppointmentDetailsDto?> GetById(int id)
     {
         using var conn = new SqlConnection(_connString);
-        conn.Open();
+        await conn.OpenAsync();
         using var cmd = new SqlCommand("SELECT a.AppointmentDate, a.Status,  p.FirstName, p.LastName, d.FirstName, " +
                                        "d.LastName, a.Reason, a.InternalNotes, a.CreatedAt " +
                                        "FROM Appointments a JOIN Patients p ON p.IdPatient = a.IdPatient JOIN" +
                                        " Doctors d ON d.IdDoctor = a.IdDoctor WHERE a.IdAppointment = @Id", conn);
         cmd.Parameters.AddWithValue("@Id", id);
-        using var reader = cmd.ExecuteReader();
+        using var reader = await cmd.ExecuteReaderAsync();
         List<AppointmentDetailsDto> appointments = new List<AppointmentDetailsDto>();
-        while (reader.Read())
+        while (await reader.ReadAsync())
         {
             DateTime _appointmentDate = reader.GetDateTime(0);
             string _status = reader.GetString(1);
@@ -95,18 +95,18 @@ public class MsSQLAppoitmentsRepo : IAppointmentRepo
         return appointments.First();
     }
 
-    public int Post(CreateAppointmentRequestDto app)
+    public async Task<int> Post(CreateAppointmentRequestDto app)
     {
         using var conn = new SqlConnection(_connString);
-        conn.Open();
+        await conn.OpenAsync();
         using var cmd = new SqlCommand("INSERT INTO Appointments VALUES(" +
                                        "@PId, @DId, @Date, @Status, @Reason, @InternalNotes, @CreatedAt" +
                                        ");", conn);
-        if (IsAppointmentInterfering(app.IdDoctor, app.AppointmentDate))
+        if (await IsAppointmentInterfering(app.IdDoctor, app.AppointmentDate))
         {
             return -1;
         }
-        if (!(IsDoctorActive(app.IdDoctor) && IsPatientActive(app.IdPatient)
+        if (!(await IsDoctorActive(app.IdDoctor) && await IsPatientActive(app.IdPatient)
                                          && !String.IsNullOrEmpty(app.Reason) 
                                          && app.Reason.Length <= 250
                                          && app.AppointmentDate > DateTime.Now))
@@ -124,7 +124,7 @@ public class MsSQLAppoitmentsRepo : IAppointmentRepo
         int affectedRows = 0;
         try
         {
-            affectedRows = cmd.ExecuteNonQuery();
+            affectedRows = await cmd.ExecuteNonQueryAsync();
         }
         catch (Exception e)
         {
@@ -135,26 +135,26 @@ public class MsSQLAppoitmentsRepo : IAppointmentRepo
     }
 
     //Niepoprawne wartości odrzucamy, aktualizujemy resztę
-    public int Put(UpdateAppointmentRequestDto app)
+    public async Task<int> Put(UpdateAppointmentRequestDto app)
     {
         using var conn = new SqlConnection(_connString);
-        conn.Open();
+        await conn.OpenAsync();
         using var cmd = new SqlCommand("UPDATE Appointments SET ", conn);
-        if (!AppointmentExistsAndNotCompleted(app.IdAppointment))
+        if (!await AppointmentExistsAndNotCompleted(app.IdAppointment))
         {
             return 0;
         }
-        if (app.AppointmentDate.HasValue && !IsAppointmentInterfering(app.IdDoctor.Value, app.AppointmentDate.Value))
+        if (app.AppointmentDate.HasValue && !await IsAppointmentInterfering(app.IdDoctor.Value, app.AppointmentDate.Value))
         {
             cmd.CommandText += "AppointmentDate = @Date, ";
             cmd.Parameters.AddWithValue("@Date", app.AppointmentDate.Value);
         }
-        if (app.IdPatient.HasValue && IsPatientActive(app.IdPatient.Value))
+        if (app.IdPatient.HasValue && await IsPatientActive(app.IdPatient.Value))
         {
             cmd.CommandText += "IdPatient = @PId, ";
             cmd.Parameters.AddWithValue("@PId", app.IdPatient.Value);
         }
-        if (app.IdDoctor.HasValue && IsDoctorActive(app.IdDoctor.Value))
+        if (app.IdDoctor.HasValue && await IsDoctorActive(app.IdDoctor.Value))
         {
             cmd.CommandText += "IdDoctor = @DId, ";
             cmd.Parameters.AddWithValue("@DId", app.IdDoctor.Value);    
@@ -182,7 +182,7 @@ public class MsSQLAppoitmentsRepo : IAppointmentRepo
         int affectedRows = 0;
         try
         {
-            affectedRows = cmd.ExecuteNonQuery();
+            affectedRows = await cmd.ExecuteNonQueryAsync();
         }
         catch (Exception e)
         {
@@ -192,11 +192,11 @@ public class MsSQLAppoitmentsRepo : IAppointmentRepo
         return affectedRows;
     }
 
-    public int Delete(int id)
+    public async Task<int> Delete(int id)
     {
         SqlConnection conn = new SqlConnection(_connString);
-        conn.Open();
-        if (AppointmentExistsAndIsCompleted(id))
+        await conn.OpenAsync();
+        if (await AppointmentExistsAndIsCompleted(id))
         {
             return -1;
         }
@@ -205,7 +205,7 @@ public class MsSQLAppoitmentsRepo : IAppointmentRepo
         int result = 0;
         try
         {
-            result = cmd.ExecuteNonQuery();
+            result = await cmd.ExecuteNonQueryAsync();
         }
         catch (Exception e)
         {
@@ -215,43 +215,43 @@ public class MsSQLAppoitmentsRepo : IAppointmentRepo
         return result;
     }
 
-    private bool IsPatientActive(int id)
+    private async Task<bool> IsPatientActive(int id)
     {
         using SqlConnection conn = new SqlConnection(_connString);
-        conn.Open();
+        await conn.OpenAsync();
         using SqlCommand cmd = new SqlCommand("SELECT 1 FROM Patients WHERE " +
                                               "IdPatient = @Id AND IsActive = 1", conn);
         cmd.Parameters.AddWithValue("@Id", id);
-        using var reader = cmd.ExecuteReader();
+        using var reader = await cmd.ExecuteReaderAsync();
         bool hasRows = reader.HasRows;
-        reader.Close();
+        await reader.CloseAsync();
         return hasRows;
     }
 
-    private bool IsDoctorActive(int id)
+    private async Task<bool> IsDoctorActive(int id)
     {
         using SqlConnection conn = new SqlConnection(_connString);
-        conn.Open();
+        await conn.OpenAsync();
         using SqlCommand cmd = new SqlCommand("SELECT 1 FROM Doctors WHERE " +
                                               "IdDoctor = @Id AND IsActive = 1", conn);
         cmd.Parameters.AddWithValue("@Id", id);
-        using var reader = cmd.ExecuteReader();
+        using var reader = await cmd.ExecuteReaderAsync();
         bool hasRows = reader.HasRows;
-        reader.Close();
+        await reader.CloseAsync();
         return hasRows;
     }
 
-    private bool IsAppointmentInterfering(int doctorId, DateTime appointmentDate)
+    private async Task<bool> IsAppointmentInterfering(int doctorId, DateTime appointmentDate)
     {
         using SqlConnection conn = new SqlConnection(_connString);
-        conn.Open();
+        await conn.OpenAsync();
         using SqlCommand cmd = new SqlCommand("SELECT 1 FROM Appointments WHERE " +
                                               "IdDoctor = @IdDoctor AND AppointmentDate = @AppDate", conn);
         cmd.Parameters.AddWithValue("@IdDoctor", doctorId);
         cmd.Parameters.AddWithValue("@ApPDate", appointmentDate);
-        using var reader = cmd.ExecuteReader();
+        using var reader = await cmd.ExecuteReaderAsync();
         bool hasRows = reader.HasRows;
-        reader.Close();
+        await reader.CloseAsync();
         return hasRows;
     }
 
@@ -260,33 +260,33 @@ public class MsSQLAppoitmentsRepo : IAppointmentRepo
         return status == "Scheduled" || status == "Completed" || status == "Cancelled";
     }
 
-    private bool AppointmentExistsAndNotCompleted(int id)
+    private async Task<bool> AppointmentExistsAndNotCompleted(int id)
     {
         using SqlConnection conn = new SqlConnection(_connString);
-        conn.Open();
+        await conn.OpenAsync();
         using SqlCommand cmd = new SqlCommand("SELECT 1 FROM Appointments WHERE " +
                                               "IdAppointment = @Id AND Status <> @Status;", conn);
         cmd.Parameters.AddWithValue("@Id", id);
         cmd.Parameters.AddWithValue("@Status", "Completed");
-        using var reader = cmd.ExecuteReader();
+        using var reader = await cmd.ExecuteReaderAsync();
         bool hasRows = reader.HasRows;
         Console.WriteLine(hasRows ? "ma wiersz" : "nie ma");
-        reader.Close();
+        await reader.CloseAsync();
         return hasRows;
     }
 
-    private bool AppointmentExistsAndIsCompleted(int id)
+    private async Task<bool> AppointmentExistsAndIsCompleted(int id)
     {
         using SqlConnection conn = new SqlConnection(_connString);
-        conn.Open();
+        await conn.OpenAsync();
         using SqlCommand cmd = new SqlCommand("SELECT 1 FROM Appointments WHERE " +
                                               "IdAppointment = @Id AND Status = @Status;", conn);
         cmd.Parameters.AddWithValue("@Id", id);
         cmd.Parameters.AddWithValue("@Status", "Completed");
-        using var reader = cmd.ExecuteReader();
+        using var reader = await cmd.ExecuteReaderAsync();
         bool hasRows = reader.HasRows;
         Console.WriteLine(hasRows ? "ma wiersz" : "nie ma");
-        reader.Close();
+        await reader.CloseAsync();
         return hasRows;
     }
 }
